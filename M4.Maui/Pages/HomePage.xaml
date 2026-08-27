@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="M4Maui.Pages.HomePage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:M4Maui"
+             Title="Home"
+             BackgroundColor="#141414">
+
+    <Grid>
+
+        <ScrollView>
+            <VerticalStackLayout Padding="30" Spacing="0">
+
+                <Label Text="Home" FontSize="36" FontAttributes="Bold" TextColor="White" Margin="0,0,0,30"/>
+
+                <!-- ================= MOVIES & SERIES ROW ================= -->
+                <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+                    <Label x:Name="MovieRowTitle" Grid.Column="0" Text="Movies &amp; Series (Loading...)" FontSize="22" FontAttributes="Bold" TextColor="White" VerticalOptions="Center"/>
+                    <Button Grid.Column="1" Text="Edit Row" Clicked="EditMovieRow_Clicked" WidthRequest="90" HeightRequest="30" BackgroundColor="#333333" TextColor="White" FontAttributes="Bold"/>
+                </Grid>
+
+                <CollectionView x:Name="MovieCards" ItemsLayout="HorizontalList" HeightRequest="150" Margin="0,0,0,30">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:MediaCard">
+                            <Border Stroke="Transparent" BackgroundColor="#2B2B2B" WidthRequest="220" HeightRequest="120" Margin="0,0,15,15" Padding="15">
+                                <VerticalStackLayout VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" TextColor="White" FontSize="16" FontAttributes="Bold" LineBreakMode="WordWrap" HorizontalTextAlignment="Center" Margin="0,0,0,10"/>
+                                    <Label Text="{Binding Subtext}" TextColor="#AAAAAA" FontSize="12" LineBreakMode="WordWrap" HorizontalTextAlignment="Center"/>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!-- ================= MUSIC ROW ================= -->
+                <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+                    <Label x:Name="MusicRowTitle" Grid.Column="0" Text="Music Library (Loading...)" FontSize="22" FontAttributes="Bold" TextColor="White" VerticalOptions="Center"/>
+                    <Button Grid.Column="1" Text="Edit Row" Clicked="EditMusicRow_Clicked" WidthRequest="90" HeightRequest="30" BackgroundColor="#333333" TextColor="White" FontAttributes="Bold"/>
+                </Grid>
+
+                <CollectionView x:Name="MusicCards" ItemsLayout="HorizontalList" SelectionMode="Single" SelectionChanged="MusicCards_SelectionChanged" HeightRequest="150" Margin="0,0,0,30">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:MediaCard">
+                            <Border Stroke="Transparent" BackgroundColor="#2B2B2B" WidthRequest="220" HeightRequest="120" Margin="0,0,15,15" Padding="15">
+                                <VerticalStackLayout VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" TextColor="White" FontSize="16" FontAttributes="Bold" LineBreakMode="WordWrap" HorizontalTextAlignment="Center" Margin="0,0,0,10"/>
+                                    <Label Text="{Binding Subtext}" TextColor="#AAAAAA" FontSize="12" LineBreakMode="WordWrap" HorizontalTextAlignment="Center"/>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid x:Name="NowPlayingBar" VerticalOptions="End" BackgroundColor="#1A1A1A" Padding="15,10" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="12" IsVisible="False">
+            <Button Grid.Column="0" x:Name="ShuffleButton" Text="🔀" WidthRequest="40" HeightRequest="40" BackgroundColor="#333333" TextColor="LightGray" Clicked="ShuffleButton_Clicked" />
+            <Button Grid.Column="1" x:Name="PlayPauseButton" Text="▶" WidthRequest="45" HeightRequest="45" BackgroundColor="#4CAF50" TextColor="White" Clicked="PlayPauseButton_Clicked" />
+            <Label Grid.Column="2" x:Name="PositionLabel" Text="0:00" TextColor="LightGray" VerticalOptions="Center" WidthRequest="45" />
+            <VerticalStackLayout Grid.Column="3" VerticalOptions="Center"><Label x:Name="NowPlayingLabel" TextColor="White" FontAttributes="Bold" LineBreakMode="TailTruncation" /><Slider x:Name="SeekSlider" Minimum="0" Maximum="1" DragCompleted="SeekSlider_DragCompleted" /></VerticalStackLayout>
+            <Label Grid.Column="4" x:Name="DurationLabel" Text="0:00" TextColor="LightGray" VerticalOptions="Center" WidthRequest="45" />
+            <Button Grid.Column="5" Text="🔊" WidthRequest="40" HeightRequest="40" BackgroundColor="#333333" TextColor="White" Clicked="VolumeButton_Clicked" />
+            <Border Grid.Column="5" VerticalOptions="End" TranslationY="-165" BackgroundColor="#333333" Padding="8" IsVisible="False" x:Name="VolumePanel"><Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" ValueChanged="VolumeSlider_ValueChanged" Rotation="-90" WidthRequest="130" HeightRequest="40" /></Border>
+        </Grid>
+
+        <!-- ================= TOP LAYER: CONFIG POP-UP ================= -->
+        <Grid x:Name="RowConfigOverlay" BackgroundColor="#DD000000" IsVisible="False">
+            <Border BackgroundColor="#2B2B2B" WidthRequest="400" VerticalOptions="Center" Padding="20">
+                <VerticalStackLayout>
+                    <Label x:Name="ConfigOverlayTitle" Text="Edit Row Options" FontSize="22" FontAttributes="Bold" TextColor="White" Margin="0,0,0,20"/>
+
+                    <CheckBox x:Name="IsRandomCheckBox" CheckedChanged="IsRandomCheckBox_CheckedChanged"/>
+                    <Label Text="Display a Random Category" TextColor="White" FontSize="16" Margin="0,0,0,15"/>
+
+                    <Label Text="Or Select Specific Categories:" TextColor="LightGray" Margin="0,0,0,5"/>
+                    <CollectionView x:Name="CategorySelectionList" HeightRequest="150" BackgroundColor="#1A1A1A" Margin="0,0,0,20">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="models:CategorySelection">
+                                <HorizontalStackLayout Spacing="8" Padding="4">
+                                    <CheckBox IsChecked="{Binding IsSelected}"/>
+                                    <Label Text="{Binding Name}" TextColor="White" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <HorizontalStackLayout HorizontalOptions="End" Spacing="10">
+                        <Button Text="Cancel" Clicked="CancelConfig_Clicked" WidthRequest="80" HeightRequest="30"/>
+                        <Button Text="Save Settings" Clicked="SaveConfig_Clicked" WidthRequest="100" HeightRequest="30" BackgroundColor="#4CAF50" TextColor="White"/>
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+    </Grid>
+</ContentPage>

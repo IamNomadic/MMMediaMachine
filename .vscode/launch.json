@@ -1,0 +1,15 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "M4Maui (Windows)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-maui-windows",
+            "program": "${workspaceFolder}/M4.Maui/bin/Debug/net10.0-windows10.0.19041.0/win-x64/M4Maui.exe",
+            "cwd": "${workspaceFolder}/M4.Maui/bin/Debug/net10.0-windows10.0.19041.0/win-x64",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        }
+    ]
+}

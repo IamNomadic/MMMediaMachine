@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="M4Maui.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             Title="Settings"
+             BackgroundColor="#222222">
+
+    <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Padding="30" Spacing="10">
+
+        <Label Text="App Settings" FontSize="34" FontAttributes="Bold" TextColor="White" HorizontalOptions="Center" Margin="0,0,0,20"/>
+
+        <Label Text="Media Directory Location:" FontSize="16" TextColor="LightGray"/>
+
+        <HorizontalStackLayout Spacing="10">
+            <Entry x:Name="MediaPathEntry" WidthRequest="320" HeightRequest="40" BackgroundColor="#444444" TextColor="White"/>
+            <Button Text="Browse..." WidthRequest="100" Clicked="BrowseButton_Clicked"/>
+        </HorizontalStackLayout>
+
+        <Button Text="Save Location" WidthRequest="160" HeightRequest="40" Margin="0,20,0,0"
+                BackgroundColor="#4CAF50" TextColor="White" FontAttributes="Bold" Clicked="SaveButton_Clicked"/>
+
+        <Label x:Name="SaveStatusLabel" Text="" FontSize="14" HorizontalOptions="Center" Margin="0,10,0,0"/>
+
+    </VerticalStackLayout>
+</ContentPage>
