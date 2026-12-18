@@ -28,6 +28,7 @@ public partial class MusicPage : ContentPage
         PlaybackStatus.SeekRequested += PlaybackStatus_SeekRequested;
         PlaybackStatus.VolumeRequested += PlaybackStatus_VolumeRequested;
         PlaybackStatus.TrackRequested += PlaybackStatus_TrackRequested;
+        PlaybackStatus.StopRequested += PlaybackStatus_StopRequested;
         MusicListView.ItemsSource = Entries;
         _ = LoadMusicFilesAsync();
     }
@@ -109,6 +110,7 @@ public partial class MusicPage : ContentPage
 
     private void PlayFile(string file)
     {
+        if (PlaybackStatus.CurrentMediaType == "Movie") PlaybackStatus.RequestStop();
         currentlyPlayingFile = file;
         try
         {
@@ -247,6 +249,18 @@ public partial class MusicPage : ContentPage
     {
         PlaybackStatus.TakePendingTrack();
         PlayFile(filePath);
+    }
+
+    private void PlaybackStatus_StopRequested(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (currentlyPlayingFile == null) return;
+            Player.Stop();
+            currentlyPlayingFile = null;
+            isPlaying = false;
+            PlaybackStatus.Clear();
+        });
     }
 
     private void VolumeButton_Clicked(object sender, EventArgs e) => VolumePanel.IsVisible = !VolumePanel.IsVisible;

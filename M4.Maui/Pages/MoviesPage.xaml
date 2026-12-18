@@ -3,6 +3,8 @@
              xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:models="clr-namespace:M4Maui"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             Shell.NavBarIsVisible="False"
              Title="Movies"
              BackgroundColor="#222222">
 
@@ -36,6 +38,7 @@
                     <Label Text="Notes:" FontAttributes="Bold" TextColor="White" Margin="0,0,0,5"/>
                     <Label x:Name="SideNotes" TextColor="LightGray" LineBreakMode="WordWrap" Margin="0,0,0,20"/>
 
+                    <Button Text="▶ Play Movie" Clicked="PlaySelected_Clicked" HeightRequest="35" BackgroundColor="#2196F3" TextColor="White" FontAttributes="Bold" Margin="0,0,0,10"/>
                     <Button Text="+ Add / Edit Data" Clicked="OpenEdit_Clicked" HeightRequest="35" BackgroundColor="#4CAF50" TextColor="White" FontAttributes="Bold"/>
                 </VerticalStackLayout>
             </ScrollView>
@@ -49,6 +52,33 @@
             <Label Grid.Column="4" x:Name="DurationLabel" Text="0:00" TextColor="LightGray" VerticalOptions="Center" WidthRequest="45" />
             <Button Grid.Column="5" Text="🔊" WidthRequest="40" HeightRequest="40" BackgroundColor="#333333" TextColor="White" Clicked="VolumeButton_Clicked" />
             <Border Grid.Column="5" VerticalOptions="End" TranslationY="-165" BackgroundColor="#333333" Padding="8" IsVisible="False" x:Name="VolumePanel"><Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" ValueChanged="VolumeSlider_ValueChanged" Rotation="-90" WidthRequest="130" HeightRequest="40" /></Border>
+        </Grid>
+
+        <!-- Floating video player -->
+        <Grid Grid.ColumnSpan="2" x:Name="VideoOverlay" BackgroundColor="#CC000000" IsVisible="False" ZIndex="5">
+            <Border x:Name="VideoPanel" BackgroundColor="#101010" WidthRequest="760" HeightRequest="500" VerticalOptions="Center" HorizontalOptions="Center" Padding="0" Stroke="#444444" StrokeThickness="1">
+                <Border.GestureRecognizers>
+                    <PanGestureRecognizer PanUpdated="VideoPanel_PanUpdated"/>
+                    <PointerGestureRecognizer PointerEntered="VideoPanel_PointerEntered" PointerExited="VideoPanel_PointerExited"/>
+                </Border.GestureRecognizers>
+                <Grid>
+                    <toolkit:MediaElement x:Name="VideoPlayer" ShouldAutoPlay="True" ShouldShowPlaybackControls="False" Aspect="AspectFit"
+                                          MediaOpened="VideoPlayer_MediaOpened" PositionChanged="VideoPlayer_PositionChanged" MediaEnded="VideoPlayer_MediaEnded" StateChanged="VideoPlayer_StateChanged"/>
+                    <Grid x:Name="VideoChrome" IsVisible="False" Opacity="0.5" Padding="14" RowDefinitions="Auto,*,Auto">
+                        <Grid x:Name="VideoHeader" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Label x:Name="VideoTitleLabel" TextColor="White" FontSize="18" FontAttributes="Bold" LineBreakMode="TailTruncation" VerticalOptions="Center"/>
+                            <Button Grid.Column="1" Text="⛶" WidthRequest="42" HeightRequest="36" BackgroundColor="#333333" TextColor="White" Clicked="FullscreenButton_Clicked"/>
+                            <Button Grid.Column="2" Text="✕" WidthRequest="42" HeightRequest="36" BackgroundColor="#8B2525" TextColor="White" Clicked="CloseVideoButton_Clicked"/>
+                        </Grid>
+                        <Grid Grid.Row="2" x:Name="VideoControls" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Label Grid.Row="0" Grid.Column="0" x:Name="VideoPositionLabel" Text="0:00" TextColor="LightGray" VerticalOptions="Center"/>
+                            <Slider Grid.Row="0" Grid.Column="1" x:Name="VideoSeekSlider" Minimum="0" Maximum="1" DragStarted="VideoSeekSlider_DragStarted" DragCompleted="VideoSeekSlider_DragCompleted"/>
+                            <Label Grid.Row="0" Grid.Column="2" x:Name="VideoDurationLabel" Text="0:00" TextColor="LightGray" VerticalOptions="Center"/>
+                            <Button Grid.Row="1" Grid.ColumnSpan="3" x:Name="VideoPlayPauseButton" Text="⏸ Pause" HeightRequest="40" BackgroundColor="#2196F3" TextColor="White" Clicked="VideoPlayPauseButton_Clicked"/>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- TOP LAYER: Edit Pop-Up with Quick Assign -->

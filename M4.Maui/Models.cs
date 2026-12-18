@@ -52,6 +52,7 @@ public class ListEntry
 public static class PlaybackStatus
 {
     public static string? CurrentTrack { get; private set; }
+    public static string CurrentMediaType { get; private set; } = "Music";
     public static bool IsPlaying { get; private set; }
     public static bool IsShuffleEnabled { get; private set; }
     public static double Position { get; private set; }
@@ -64,10 +65,12 @@ public static class PlaybackStatus
     public static event EventHandler<double>? SeekRequested;
     public static event EventHandler<double>? VolumeRequested;
     public static event EventHandler<string>? TrackRequested;
+    public static event EventHandler? StopRequested;
 
-    public static void Update(string track, bool isPlaying, bool isShuffleEnabled, double position, double duration, double volume)
+    public static void Update(string track, bool isPlaying, bool isShuffleEnabled, double position, double duration, double volume, string mediaType = "Music")
     {
         CurrentTrack = track;
+        CurrentMediaType = mediaType;
         IsPlaying = isPlaying;
         IsShuffleEnabled = isShuffleEnabled;
         Position = position;
@@ -76,10 +79,20 @@ public static class PlaybackStatus
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    public static void Clear()
+    {
+        CurrentTrack = null;
+        IsPlaying = false;
+        Position = 0;
+        Duration = 1;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
     public static void RequestPlayPause() => PlayPauseRequested?.Invoke(null, EventArgs.Empty);
     public static void RequestShuffle() => ShuffleRequested?.Invoke(null, EventArgs.Empty);
     public static void RequestSeek(double position) => SeekRequested?.Invoke(null, position);
     public static void RequestVolume(double volume) => VolumeRequested?.Invoke(null, volume);
+    public static void RequestStop() => StopRequested?.Invoke(null, EventArgs.Empty);
     public static void RequestTrack(string filePath)
     {
         PendingTrack = filePath;

@@ -5,18 +5,31 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Threading;
+using CommunityToolkit.Maui.Core;
+using CommunityToolkit.Maui.Views;
+#if WINDOWS
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using WinRT.Interop;
+#endif
 
 namespace M4Maui.Pages;
 
 public partial class MoviesPage : ContentPage
 {
     private string? currentlySelectedFile = null;
+    private bool isVideoSeeking;
+    private bool isVideoFullscreen;
+    private double videoDragStartX;
+    private double videoDragStartY;
     private ObservableCollection<ListEntry> Entries = new ObservableCollection<ListEntry>();
 
     public MoviesPage()
     {
         InitializeComponent();
         PlaybackStatus.Changed += PlaybackStatus_Changed;
+        PlaybackStatus.StopRequested += PlaybackStatus_StopRequested;
         UpdateNowPlayingBar();
         MovieListView.ItemsSource = Entries;
         _ = LoadVideoFilesAsync();
@@ -26,7 +39,7 @@ public partial class MoviesPage : ContentPage
 
     private void UpdateNowPlayingBar()
     {
-        NowPlayingBar.IsVisible = !string.IsNullOrEmpty(PlaybackStatus.CurrentTrack);
+        NowPlayingBar.IsVisible = !string.IsNullOrEmpty(PlaybackStatus.CurrentTrack) && PlaybackStatus.CurrentMediaType != "Movie";
         NowPlayingLabel.Text = PlaybackStatus.CurrentTrack;
         PlayPauseButton.Text = PlaybackStatus.IsPlaying ? "⏸" : "▶";
         ShuffleButton.BackgroundColor = PlaybackStatus.IsShuffleEnabled ? Color.FromArgb("#2196F3") : Color.FromArgb("#333333");
@@ -43,6 +56,172 @@ public partial class MoviesPage : ContentPage
     private void VolumeButton_Clicked(object sender, EventArgs e) => VolumePanel.IsVisible = !VolumePanel.IsVisible;
     private void VolumeSlider_ValueChanged(object sender, ValueChangedEventArgs e) => PlaybackStatus.RequestVolume(e.NewValue);
     private static string FormatTime(double seconds) => $"{(int)(seconds / 60)}:{(int)seconds % 60:00}";
+    private static string FormatTime(TimeSpan time) => FormatTime(time.TotalSeconds);
+
+    private void PlaySelected_Clicked(object sender, EventArgs e)
+    {
+        if (!string.IsNullOrEmpty(currentlySelectedFile)) PlayVideo(currentlySelectedFile);
+    }
+
+    private void PlayVideo(string file)
+    {
+        if (VideoOverlay.IsVisible)
+        {
+            VideoPlayer.Stop();
+            VideoOverlay.IsVisible = false;
+            PlaybackStatus.Clear();
+        }
+        PlaybackStatus.RequestStop();
+        isVideoFullscreen = false;
+        VideoPanel.WidthRequest = 760;
+        VideoPanel.HeightRequest = 500;
+        VideoPanel.Padding = 0;
+        VideoPanel.VerticalOptions = LayoutOptions.Center;
+        VideoPanel.HorizontalOptions = LayoutOptions.Center;
+        VideoPanel.TranslationX = 0;
+        VideoPanel.TranslationY = 0;
+        VideoChrome.IsVisible = false;
+        VideoTitleLabel.Text = Path.GetFileNameWithoutExtension(file);
+        VideoSeekSlider.Value = 0;
+        VideoSeekSlider.Maximum = 1;
+        VideoPositionLabel.Text = "0:00";
+        VideoDurationLabel.Text = "0:00";
+        VideoOverlay.IsVisible = true;
+        Shell.SetTabBarIsVisible(this, true);
+        VideoPlayer.Volume = PlaybackStatus.Volume;
+        VideoPlayer.Source = MediaSource.FromFile(file);
+    }
+
+    private void PlaybackStatus_StopRequested(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (!VideoOverlay.IsVisible) return;
+            VideoPlayer.Stop();
+            VideoOverlay.IsVisible = false;
+            Shell.SetTabBarIsVisible(this, true);
+            PlaybackStatus.Clear();
+        });
+    }
+
+    private void VideoPlayPauseButton_Clicked(object sender, EventArgs e)
+    {
+        if (VideoPlayer.CurrentState == MediaElementState.Playing) VideoPlayer.Pause();
+        else VideoPlayer.Play();
+        UpdateVideoControls();
+    }
+
+    private void VideoSeekSlider_DragStarted(object sender, EventArgs e) => isVideoSeeking = true;
+
+    private void VideoSeekSlider_DragCompleted(object sender, EventArgs e)
+    {
+        isVideoSeeking = false;
+        VideoPlayer.SeekTo(TimeSpan.FromSeconds(VideoSeekSlider.Value), CancellationToken.None);
+        PublishVideoStatus();
+    }
+
+    private void VideoPlayer_MediaOpened(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(UpdateVideoDuration);
+
+    private void VideoPlayer_PositionChanged(object? sender, MediaPositionChangedEventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            UpdateVideoDuration();
+            if (isVideoSeeking) return;
+            VideoSeekSlider.Value = Math.Min(e.Position.TotalSeconds, VideoSeekSlider.Maximum);
+            VideoPositionLabel.Text = FormatTime(e.Position);
+            PublishVideoStatus();
+        });
+    }
+
+    private void VideoPlayer_StateChanged(object? sender, MediaStateChangedEventArgs e) => MainThread.BeginInvokeOnMainThread(UpdateVideoControls);
+
+    private void VideoPlayer_MediaEnded(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            VideoSeekSlider.Value = 0;
+            VideoPositionLabel.Text = "0:00";
+            UpdateVideoControls();
+        });
+    }
+
+    private void UpdateVideoDuration()
+    {
+        double duration = VideoPlayer.Duration.TotalSeconds;
+        if (duration > 0) VideoSeekSlider.Maximum = duration;
+        VideoDurationLabel.Text = FormatTime(VideoPlayer.Duration);
+    }
+
+    private void UpdateVideoControls()
+    {
+        bool playing = VideoPlayer.CurrentState == MediaElementState.Playing;
+        VideoPlayPauseButton.Text = playing ? "⏸ Pause" : "▶ Play";
+        PublishVideoStatus();
+    }
+
+    private void VideoPanel_PointerEntered(object? sender, PointerEventArgs e) => VideoChrome.IsVisible = true;
+
+    private void VideoPanel_PointerExited(object? sender, PointerEventArgs e) => VideoChrome.IsVisible = false;
+
+    private void VideoPanel_PanUpdated(object? sender, PanUpdatedEventArgs e)
+    {
+        if (isVideoFullscreen) return;
+
+        switch (e.StatusType)
+        {
+            case GestureStatus.Started:
+                videoDragStartX = VideoPanel.TranslationX;
+                videoDragStartY = VideoPanel.TranslationY;
+                break;
+            case GestureStatus.Running:
+                VideoPanel.TranslationX = videoDragStartX + e.TotalX;
+                VideoPanel.TranslationY = videoDragStartY + e.TotalY;
+                break;
+        }
+    }
+
+    private void PublishVideoStatus() => PlaybackStatus.Update(VideoTitleLabel.Text, VideoPlayer.CurrentState == MediaElementState.Playing, false, VideoSeekSlider.Value, VideoPlayer.Duration.TotalSeconds, VideoPlayer.Volume, "Movie");
+
+    private void FullscreenButton_Clicked(object sender, EventArgs e)
+    {
+        isVideoFullscreen = !isVideoFullscreen;
+        VideoPanel.WidthRequest = isVideoFullscreen ? -1 : 760;
+        VideoPanel.HeightRequest = isVideoFullscreen ? -1 : 500;
+        VideoPanel.Padding = 0;
+        VideoPanel.VerticalOptions = isVideoFullscreen ? LayoutOptions.Fill : LayoutOptions.Center;
+        VideoPanel.HorizontalOptions = isVideoFullscreen ? LayoutOptions.Fill : LayoutOptions.Center;
+        VideoPanel.TranslationX = 0;
+        VideoPanel.TranslationY = 0;
+        Shell.SetTabBarIsVisible(this, !isVideoFullscreen);
+        SetNativeBorderless(isVideoFullscreen);
+    }
+
+    private void SetNativeBorderless(bool borderless)
+    {
+#if WINDOWS
+        if (Window?.Handler?.PlatformView is MauiWinUIWindow mauiWindow)
+        {
+            WindowId windowId = new WindowId((ulong)mauiWindow.WindowHandle.ToInt64());
+            AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
+            if (appWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.SetBorderAndTitleBar(!borderless, !borderless);
+                presenter.Maximize();
+            }
+        }
+#endif
+    }
+
+    private void CloseVideoButton_Clicked(object sender, EventArgs e)
+    {
+        VideoPlayer.Stop();
+        VideoOverlay.IsVisible = false;
+        VideoChrome.IsVisible = false;
+        Shell.SetTabBarIsVisible(this, true);
+        SetNativeBorderless(false);
+        PlaybackStatus.Clear();
+    }
 
     private async Task LoadVideoFilesAsync()
     {
