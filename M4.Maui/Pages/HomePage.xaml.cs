@@ -16,14 +16,34 @@ public partial class HomePage : ContentPage
     private string? currentMovieRandomCat = null;
     private string? currentMusicRandomCat = null;
     private string editingRowType = "";
+    private readonly SemaphoreSlim loadLock = new(1, 1);
 
     public HomePage()
     {
         InitializeComponent();
         PlaybackStatus.Changed += PlaybackStatus_Changed;
         UpdateNowPlayingBar();
-        LoadHomeSettings();
-        _ = LoadMediaLibrariesAsync();
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await loadLock.WaitAsync();
+        try
+        {
+            AllMovies.Clear();
+            AllMusic.Clear();
+            MovieCards.ItemsSource = null;
+            MusicCards.ItemsSource = null;
+            currentMovieRandomCat = null;
+            currentMusicRandomCat = null;
+            LoadHomeSettings();
+            await LoadMediaLibrariesAsync();
+        }
+        finally
+        {
+            loadLock.Release();
+        }
     }
 
     private void PlaybackStatus_Changed(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(UpdateNowPlayingBar);
@@ -88,23 +108,33 @@ public partial class HomePage : ContentPage
             return;
         }
 
-        MetadataManager.LoadData();
-
-        var movieTask = LoadFilesIntoListAsync(Path.Combine(rootPath, "movies"), AllMovies);
-        var seriesTask = LoadFilesIntoListAsync(Path.Combine(rootPath, "series"), AllMovies);
-        var musicTask = LoadFilesIntoListAsync(Path.Combine(rootPath, "music"), AllMusic);
-
-        await Task.WhenAll(movieTask, seriesTask, musicTask);
-
-        ApplyMovieFilters();
-        ApplyMusicFilters();
+        try
+        {
+            MetadataManager.LoadData();
+            await LoadFilesIntoListAsync(Path.Combine(rootPath, "movies"), AllMovies);
+            await LoadFilesIntoListAsync(Path.Combine(rootPath, "series"), AllMovies);
+            ApplyMovieFilters();
+            if (await MusicStoragePermission.CheckAsync() != PermissionStatus.Granted)
+            {
+                MusicRowTitle.Text = "Open Music to allow access to audio.";
+                return;
+            }
+            await LoadFilesIntoListAsync(rootPath, AllMusic);
+            ApplyMusicFilters();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            MusicRowTitle.Text = $"Could not read media folder: {ex.Message}";
+        }
     }
 
     private async Task LoadFilesIntoListAsync(string directory, List<MediaCard> targetList)
     {
         if (!Directory.Exists(directory)) return;
 
-        string[] files = await Task.Run(() => Directory.GetFiles(directory, "*.*", SearchOption.AllDirectories));
+        string[] files = await Task.Run(() => targetList == AllMusic
+            ? MusicLibrary.GetFiles(directory)
+            : Directory.GetFiles(directory, "*.*", SearchOption.AllDirectories));
         string[] validExts = { ".mp4", ".mkv", ".avi", ".mov", ".m4v", ".wmv", ".mp3", ".wav", ".flac", ".m4a" };
 
         foreach (string file in files)
@@ -201,7 +231,14 @@ public partial class HomePage : ContentPage
                                     .Where(keyword => AllMusic.Count(item => ItemMatchesKeyword(item, new List<string> { keyword })) >= 5)
                                     .ToList();
 
-            if (available.Count > 0 && (currentMusicRandomCat == null || !available.Contains(currentMusicRandomCat)))
+            if (available.Count == 0)
+            {
+                currentMusicRandomCat = null;
+                MusicCards.ItemsSource = AllMusic.ToList();
+                MusicRowTitle.Text = "Music Library (All Content)";
+                return;
+            }
+            if (currentMusicRandomCat == null || !available.Contains(currentMusicRandomCat))
                 currentMusicRandomCat = available[new Random().Next(available.Count)];
 
             if (currentMusicRandomCat != null)

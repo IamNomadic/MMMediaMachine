@@ -17,15 +17,13 @@ public partial class SettingsPage : ContentPage
 
     private async void BrowseButton_Clicked(object sender, EventArgs e)
     {
-#if ANDROID
-        var status = await Permissions.RequestAsync<Permissions.StorageRead>();
+        var status = await MusicStoragePermission.RequestAsync();
         if (status != PermissionStatus.Granted)
         {
-            SaveStatusLabel.Text = "Storage permission was denied.";
+            SaveStatusLabel.Text = "Music access was denied. Allow it in Android app settings and try again.";
             SaveStatusLabel.TextColor = Colors.OrangeRed;
             return;
         }
-#endif
         var result = await FolderPicker.Default.PickAsync(CancellationToken.None);
         if (result.IsSuccessful && result.Folder != null)
         {
@@ -33,11 +31,23 @@ public partial class SettingsPage : ContentPage
             SaveStatusLabel.Text = "Unsaved changes...";
             SaveStatusLabel.TextColor = Colors.Orange;
         }
+        else if (!result.IsCancelled)
+        {
+            SaveStatusLabel.Text = $"Could not select folder: {result.Exception?.Message}";
+            SaveStatusLabel.TextColor = Colors.OrangeRed;
+        }
     }
 
     private void SaveButton_Clicked(object sender, EventArgs e)
     {
-        MetadataManager.SetMediaRoot(MediaPathEntry.Text ?? "");
+        var path = MediaPathEntry.Text?.Trim();
+        if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
+        {
+            SaveStatusLabel.Text = "Choose an accessible media folder first.";
+            SaveStatusLabel.TextColor = Colors.OrangeRed;
+            return;
+        }
+        MetadataManager.SetMediaRoot(path);
         SaveStatusLabel.Text = "Location saved successfully!";
         SaveStatusLabel.TextColor = Colors.LimeGreen;
     }

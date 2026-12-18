@@ -19,6 +19,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Install Android workload
         run: dotnet workload install maui-android
+      - name: Test music discovery
+        run: dotnet run --project tests/MusicLibrary.Tests/MusicLibrary.Tests.csproj
       - name: Publish APK
         run: dotnet publish M4.Maui/M4Maui.csproj -f net10.0-android -c Release -p:AndroidPackageFormats=apk
       - name: Upload signed APK

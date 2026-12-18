@@ -12,7 +12,10 @@
         <Grid Grid.Row="0" ColumnDefinitions="*,350">
 
             <Grid Grid.Column="0" RowDefinitions="Auto,*">
-                <Label Grid.Row="0" Text="Music Library" FontSize="32" FontAttributes="Bold" TextColor="White" Margin="20"/>
+                <VerticalStackLayout Grid.Row="0" Margin="20">
+                    <Label Text="Music Library" FontSize="32" FontAttributes="Bold" TextColor="White"/>
+                    <Label x:Name="LibraryStatus" TextColor="LightGray" FontSize="14"/>
+                </VerticalStackLayout>
                 <CollectionView Grid.Row="1" x:Name="MusicListView" SelectionMode="Single" SelectionChanged="MusicListView_SelectionChanged" Margin="20,0,20,20">
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="models:ListEntry">

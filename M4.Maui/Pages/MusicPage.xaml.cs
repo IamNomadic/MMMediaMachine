@@ -19,6 +19,7 @@ public partial class MusicPage : ContentPage
     private bool isShuffleEnabled = false;
     private readonly Random shuffleRandom = new Random();
     private ObservableCollection<ListEntry> Entries = new ObservableCollection<ListEntry>();
+    private int loadVersion;
 
     public MusicPage()
     {
@@ -30,53 +31,72 @@ public partial class MusicPage : ContentPage
         PlaybackStatus.TrackRequested += PlaybackStatus_TrackRequested;
         PlaybackStatus.StopRequested += PlaybackStatus_StopRequested;
         MusicListView.ItemsSource = Entries;
-        _ = LoadMusicFilesAsync();
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
         string? pendingTrack = PlaybackStatus.TakePendingTrack();
         if (!string.IsNullOrEmpty(pendingTrack)) PlayFile(pendingTrack);
+        await LoadMusicFilesAsync();
     }
 
     private async Task LoadMusicFilesAsync()
     {
+        int version = ++loadVersion;
+        Entries.Clear();
+        Sidebar.IsVisible = false;
         string? rootPath = MetadataManager.GetMediaRoot();
-        if (string.IsNullOrEmpty(rootPath)) return;
-
-        string musicPath = Path.Combine(rootPath, "music");
-        if (!Directory.Exists(musicPath)) return;
-
-        MetadataManager.LoadData();
-
-        string[] files = await Task.Run(() => Directory.GetFiles(musicPath, "*.*", SearchOption.AllDirectories));
-        string[] validExts = { ".mp3", ".wav", ".flac", ".m4a" };
-
-        foreach (string file in files)
+        if (string.IsNullOrEmpty(rootPath))
         {
-            if (validExts.Contains(Path.GetExtension(file).ToLower()))
-            {
+            LibraryStatus.Text = "Choose and save a media folder in Settings.";
+            return;
+        }
+        var permission = await MusicStoragePermission.RequestAsync();
+        if (version != loadVersion) return;
+        if (permission != PermissionStatus.Granted)
+        {
+            LibraryStatus.Text = "Music access denied. Allow it in Android app settings.";
+            return;
+        }
+
+        LibraryStatus.Text = "Scanning for music...";
+        try
+        {
+            MetadataManager.LoadData();
+            string[] files = await Task.Run(() => MusicLibrary.GetFiles(rootPath));
+            if (version != loadVersion) return;
+            foreach (string file in files)
                 AddMusicToList(file);
-            }
+            LibraryStatus.Text = Entries.Count == 0 ? "No supported music files found in this folder." : $"{Entries.Count} tracks found.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            if (version == loadVersion)
+                LibraryStatus.Text = $"Could not read the music folder: {ex.Message}";
         }
     }
 
     private void AddMusicToList(string file)
     {
+        var (title, artist, _) = ReadTrackDetails(file);
+        string displayText = $"{title}   |   {artist}   |   {FormatSize(new FileInfo(file).Length)}";
+        Entries.Add(new ListEntry { DisplayText = displayText, FilePath = file });
+    }
+
+    private static (string Title, string Artist, string Album) ReadTrackDetails(string file)
+    {
         try
         {
-            var tagFile = TagLib.File.Create(file);
+            using var tagFile = TagLib.File.Create(file);
             string title = string.IsNullOrEmpty(tagFile.Tag.Title) ? Path.GetFileNameWithoutExtension(file) : tagFile.Tag.Title;
             string artist = tagFile.Tag.FirstPerformer ?? "Unknown Artist";
-
-            string displayText = $"{title}   |   {artist}   |   {FormatSize(new FileInfo(file).Length)}";
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                Entries.Add(new ListEntry { DisplayText = displayText, FilePath = file });
-            });
+            return (title, artist, tagFile.Tag.Album ?? "");
         }
-        catch { /* Skip broken files */ }
+        catch (Exception ex) when (ex is TagLib.CorruptFileException or TagLib.UnsupportedFormatException)
+        {
+            return (Path.GetFileNameWithoutExtension(file), "Unknown Artist", "");
+        }
     }
 
     private void MusicListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -85,10 +105,10 @@ public partial class MusicPage : ContentPage
         {
             currentlySelectedFile = selected.FilePath;
             MediaItemData data = MetadataManager.GetDataForFile(currentlySelectedFile);
-            var tagFile = TagLib.File.Create(currentlySelectedFile);
+            var (title, artist, album) = ReadTrackDetails(currentlySelectedFile);
 
-            SideTitle.Text = string.IsNullOrEmpty(tagFile.Tag.Title) ? Path.GetFileNameWithoutExtension(currentlySelectedFile) : tagFile.Tag.Title;
-            SideArtistAlbum.Text = $"{tagFile.Tag.FirstPerformer} — {tagFile.Tag.Album}";
+            SideTitle.Text = title;
+            SideArtistAlbum.Text = $"{artist} — {album}";
             SideRating.Text = data.Rating > 0 ? new string('⭐', data.Rating) : "Unrated";
             SideCategory.Text = $"Category: {data.Category}";
             SideTags.Text = $"Tags: {(data.Tags.Count > 0 ? string.Join(", ", data.Tags) : "None")}";
@@ -331,10 +351,10 @@ public partial class MusicPage : ContentPage
 
         currentlySelectedFile = selected.FilePath;
         MediaItemData data = MetadataManager.GetDataForFile(currentlySelectedFile);
-        var tagFile = TagLib.File.Create(currentlySelectedFile);
+        var (title, artist, album) = ReadTrackDetails(currentlySelectedFile);
 
-        SideTitle.Text = string.IsNullOrEmpty(tagFile.Tag.Title) ? Path.GetFileNameWithoutExtension(currentlySelectedFile) : tagFile.Tag.Title;
-        SideArtistAlbum.Text = $"{tagFile.Tag.FirstPerformer} — {tagFile.Tag.Album}";
+        SideTitle.Text = title;
+        SideArtistAlbum.Text = $"{artist} — {album}";
         SideRating.Text = data.Rating > 0 ? new string('⭐', data.Rating) : "Unrated";
         SideCategory.Text = $"Category: {data.Category}";
         SideTags.Text = $"Tags: {(data.Tags.Count > 0 ? string.Join(", ", data.Tags) : "None")}";
