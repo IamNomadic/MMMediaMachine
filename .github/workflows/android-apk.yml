@@ -1,0 +1,30 @@
+name: Android test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - copilot/android-tablet-apk
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Android workload
+        run: dotnet workload install maui-android
+      - name: Publish APK
+        run: dotnet publish M4.Maui/M4Maui.csproj -f net10.0-android -c Release -p:AndroidPackageFormats=apk
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: M4-android-test-apk
+          path: M4.Maui/bin/Release/net10.0-android/publish/*-Signed.apk
+          if-no-files-found: error
+          retention-days: 7
